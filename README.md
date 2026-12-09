@@ -83,4 +83,4 @@ sudo ./install.sh --uninstall
 
 ## License
 
-No license file yet (so all rights reserved by default). Monitorix itself is GPL-2.0-or-later.
+[CC0 1.0 Universal](LICENSE): public domain dedication, do whatever you like. Monitorix itself is GPL-2.0-or-later.
