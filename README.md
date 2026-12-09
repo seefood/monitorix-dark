@@ -30,6 +30,31 @@ It is safe to re-run.
 
 Then open `http://<host>:8080/monitorix/dark.html` (over an SSH tunnel: `ssh -L 8080:localhost:8080 host`).
 
+## nginx (serve it at `/monitorix`)
+
+If Monitorix sits behind nginx, make the bare `https://example.com/monitorix` open the dark page
+(the old `/monitorix-cgi/monitorix.cgi?...` URLs keep working). Add to your `server { }` block,
+beside the usual `location /monitorix { proxy_pass http://127.0.0.1:8080/monitorix; ... }`:
+
+```nginx
+location = /monitorix {
+    return 302 /monitorix/;
+}
+location = /monitorix/ {
+    include proxy_params;
+    proxy_pass http://127.0.0.1:8080/monitorix/dark.html;
+}
+```
+
+Then `sudo nginx -t && sudo systemctl reload nginx`. The same snippet is in `nginx/monitorix-dark.conf`.
+
+Notes:
+- The redirect to `/monitorix/` (trailing slash) is needed so the page's relative `dark-bar.html` iframe resolves.
+- The existing `location /monitorix` block also matches `/monitorix-cgi/...` (nginx prefix match), which the main iframe uses.
+  If your setup routes the CGI differently, edit the URL in `www/dark-bar.html`.
+- Apply the same authentication/IP restrictions as the stock page; the data is identical.
+- Without nginx, just use `http://<host>:8080/monitorix/dark.html`.
+
 ## Uninstall
 
 ```sh
@@ -55,4 +80,4 @@ sudo ./install.sh --uninstall
 
 ## License
 
-Not yet chosen. Monitorix itself is GPL-2.0-or-later.
+No license file yet (so all rights reserved by default). Monitorix itself is GPL-2.0-or-later.
