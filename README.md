@@ -52,6 +52,9 @@ Notes:
 - The redirect to `/monitorix/` (trailing slash) is needed so the page's relative `dark-bar.html` iframe resolves.
 - The existing `location /monitorix` block also matches `/monitorix-cgi/...` (nginx prefix match), which the main iframe uses.
   If your setup routes the CGI differently, edit the URL in `www/dark-bar.html`.
+- **TLS terminated upstream?** Monitorix then builds `http://` URLs for the CSS and PNGs, and the browser blocks
+  them as mixed content (unstyled white page). Install `conf.d/51-https-url.conf.example` as
+  `51-https-url.conf` in `include_dir` (sets `https_url = y`) and restart Monitorix.
 - Apply the same authentication/IP restrictions as the stock page; the data is identical.
 - Without nginx, just use `http://<host>:8080/monitorix/dark.html`.
 

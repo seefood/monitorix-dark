@@ -4,52 +4,98 @@
 <meta charset="utf-8">
 <title>monitorix-dark bar</title>
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; padding: 8px 12px; background: #171b24; color: #d7dde8;
-         font: 14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-         display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  button, select, input { background: #1d2230; color: #d7dde8; border: 1px solid #2a3140;
-         border-radius: 6px; padding: 5px 12px; font: inherit; }
-  button { cursor: pointer; }
-  button:hover { border-color: #4cc2ff; }
-  button.active { background: #4cc2ff; color: #0f1218; border-color: #4cc2ff; font-weight: 600; }
-  input[type=number] { width: 4.5em; padding: 5px 6px; }
-  .sep { width: 1px; height: 22px; background: #2a3140; margin: 0 6px; }
-  label { color: #8a93a6; }
+  :root {
+    --bg: #0b0e13; --panel: #12161d; --panel-2: #181d27; --border: #232a36; --border-hi: #34405a;
+    --text: #d6dce8; --muted: #7d889c; --accent: #ffb454;
+    --mono: ui-monospace, "JetBrains Mono", "IBM Plex Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; align-items: center; gap: 18px; padding: 0 22px;
+    background: linear-gradient(180deg, #131822, #0e1219);
+    color: var(--text); font: 12px var(--mono); position: relative; overflow: hidden;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; letter-spacing: .16em; text-transform: uppercase;
+           font-weight: 700; font-size: 11px; white-space: nowrap; }
+  .brand i { width: 8px; height: 8px; background: var(--accent); transform: rotate(45deg);
+             box-shadow: 0 0 10px var(--accent); }
+  .brand span { color: var(--muted); font-weight: 500; }
+
+  .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
+         padding: 3px; gap: 2px; }
+  .seg button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 5px; color: var(--muted);
+         font: 600 12px var(--mono); transition: color .15s, background .15s; white-space: nowrap; }
+  .seg button:hover { color: var(--text); background: var(--panel-2); }
+  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .seg button.active { color: #1a1204; background: var(--accent);
+         box-shadow: 0 0 14px rgba(255, 180, 84, .35); }
+
+  .custom { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .custom input, .custom select, .custom button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 8px; font: 12px var(--mono); height: 30px; }
+  .custom input { width: 4.2em; }
+  .custom button { cursor: pointer; font-weight: 700; padding: 0 12px; }
+  .custom input:focus, .custom select:focus, .custom button:hover { border-color: var(--accent); outline: none; }
+
+  .status { margin-left: auto; color: var(--muted); white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #3ddc97; box-shadow: 0 0 8px #3ddc97; }
+  body.loading .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  /* indeterminate progress line while the (slow) graphs render */
+  .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; opacity: 0; transition: opacity .2s;
+         background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat; }
+  body.loading .bar { opacity: 1; animation: sweep 1.2s linear infinite; }
+  @keyframes sweep { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+
+  @media (max-width: 900px) { .brand span, .custom { display: none; } }
+  @media (prefers-reduced-motion: reduce) { body.loading .bar, body.loading .dot { animation: none; } }
 </style>
 </head>
 <body>
-<span id="presets"></span>
-<span class="sep"></span>
-<label>Custom <input id="n" type="number" min="1" value="3">
-  <select id="unit">
+<div class="brand"><i></i>Monitorix <span>/ dark</span></div>
+<div class="seg" id="presets" role="group" aria-label="Time range"></div>
+<div class="custom">
+  <span>last</span>
+  <input id="n" type="number" min="1" value="3" aria-label="amount">
+  <select id="unit" aria-label="unit">
     <option>hour</option><option selected>day</option><option>week</option><option>month</option><option>year</option>
-  </select></label>
-<button id="go">Go</button>
+  </select>
+  <button id="go" title="Apply custom range">Go</button>
+</div>
+<div class="status"><span id="label"></span><span class="dot"></span></div>
+<div class="bar"></div>
 <script>
   // Presets: label -> Monitorix "when" value (<N><hour|day|week|month|year>).
   // Edit this list to taste. Monitorix has no "from/to" offsets, only "last N units".
   var PRESETS = [
     ["1h", "1hour"], ["6h", "6hour"], ["24h", "24hour"], ["48h", "48hour"],
-    ["1 week", "1week"], ["1 month", "1month"], ["1 year", "1year"]
+    ["1w", "1week"], ["1m", "1month"], ["1y", "1year"]
   ];
   // Graph shown in the main frame: "all" or a Monitorix graph id like _system1.
   // Override with dark.html?graph=_system1 (passed through by the parent page).
   var graph = new URLSearchParams(top.location.search).get("graph") || "all";
   var box = document.getElementById("presets");
+  var label = document.getElementById("label");
   var buttons = [];
+  var main = parent.document.getElementById("main");
 
   function load(when, btn) {
     buttons.forEach(function (b) { b.classList.toggle("active", b === btn); });
-    var main = parent.document.getElementById("main");
+    label.textContent = "last " + when.replace(/(\d+)/, "$1 ");
+    document.body.classList.add("loading");
     main.src = "/monitorix-cgi/monitorix.cgi?mode=localhost&graph=" + encodeURIComponent(graph) +
                "&when=" + encodeURIComponent(when) + "&color=dark";
     try { top.history.replaceState(null, "", "#" + when); } catch (e) {}
   }
+  main.addEventListener("load", function () { document.body.classList.remove("loading"); });
 
   PRESETS.forEach(function (p) {
     var b = document.createElement("button");
-    b.textContent = p[0];
+    b.textContent = p[0]; b.title = "last " + p[1];
     b.onclick = function () { load(p[1], b); };
     box.appendChild(b); buttons.push(b);
   });

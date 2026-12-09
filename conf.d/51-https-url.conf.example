@@ -1,0 +1,7 @@
+# Needed when TLS is terminated in front of Monitorix (nginx/CDN -> http://127.0.0.1:8080).
+# Without it the CGI emits http:// URLs for the stylesheet and graph PNGs, which browsers block
+# as mixed content on an https page (result: unstyled white page).
+# Copy to your include_dir as 51-https-url.conf (drop ".example") and restart Monitorix.
+<httpd_builtin>
+	https_url = y
+</httpd_builtin>
